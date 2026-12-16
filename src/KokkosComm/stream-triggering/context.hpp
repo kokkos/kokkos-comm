@@ -39,15 +39,16 @@ namespace stream {
 
     void block(){
       MPIS_Enqueue_startall( _my_queue, requests.size(), &requests[0]);
-      MPIS_Enqueue_waitall( _my_queue);
-      MPIS_Queue_wait( _my_queue );
+      MPIS_Enqueue_waitall( _my_queue, requests.size(), &requests[0], MPI_STATUS_IGNORE);
+      MPIS_Queue_wait( &_my_queue );
     }
 
     void block(int num_of_reqs, MPIS_Request reqs[]){
-      MPIS_Matchall(num_of_reqs, &reqs[0], MPI_STATUS_IGNORE);
+      std::vector<MPIS_Request> matched(num_of_reqs);
+      MPIS_Matchall(num_of_reqs, &reqs[0], matched.data(), _mem_info);
       MPIS_Enqueue_startall( _my_queue, num_of_reqs, &reqs[0]);
-      MPIS_Enqueue_waitall( _my_queue);
-      MPIS_Queue_wait( _my_queue);
+      MPIS_Enqueue_waitall( _my_queue, num_of_reqs, &reqs[0], MPI_STATUS_IGNORE);
+      MPIS_Queue_wait( &_my_queue);
     }
     
     StreamContext()//const ExecutionSpace& exec_space)
@@ -92,7 +93,8 @@ namespace stream {
       else{
 	_my_stream = nullptr;
       }
-      MPIS_Queue_init(&_my_queue, CXI, &_my_stream);
+
+      MPIS_Queue_create(&_my_queue, CXI, _mem_info, &_my_stream);
       
     }
     

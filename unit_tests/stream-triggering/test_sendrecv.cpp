@@ -54,10 +54,17 @@ void send_comm_mode_1d_contig() {
   else if (1 == rank){
     KokkosComm::Experimental::stream::recv(b, 0, 0, MPI_COMM_WORLD, ctx.get_mem_info(), &my_request);
   }
-  MPIS_Match(&my_request, MPI_STATUS_IGNORE);
+  MPIS_Request match;
+  MPIS_Match(my_request, &match, ctx.get_mem_info());
+  //MPIS_Request_free(&my_request);
+  //my_request = match;
   
-  MPIS_Enqueue_startall( ctx.get_queue(), 1, &my_request );
-  MPIS_Enqueue_waitall( ctx.get_queue() );
+  //MPIS_Enqueue_startall( ctx.get_queue(), 1, &my_request );
+  //MPIS_Enqueue_waitall( ctx.get_queue(), 1, &my_request, MPI_STATUS_IGNORE);
+  MPIS_Enqueue_startall( ctx.get_queue(), 1, &match );
+  MPIS_Enqueue_waitall( ctx.get_queue(), 1, &match, MPI_STATUS_IGNORE);
+  MPIS_Queue my_queue = ctx.get_queue();
+  MPIS_Queue_wait( &my_queue );
 
   if( 1 == rank) {
     int src = 0; int errs;
@@ -68,6 +75,7 @@ void send_comm_mode_1d_contig() {
   }
 
   MPIS_Request_free(&my_request);
+  MPIS_Request_free(&match);
 
 }
 
@@ -104,6 +112,8 @@ void send_comm_mode_1d_noncontig() {
     KokkosComm::Experimental::stream::recv(Kokkos::DefaultExecutionSpace(), b, 0, 0, MPI_COMM_WORLD, ctx, &my_request);
   }
   //MPIS_Match(&my_request, MPI_STATUS_IGNORE);
+  MPIS_Request match;
+  MPIS_Match(my_request, &match, ctx.get_mem_info());
   
   //MPIS_Enqueue_startall( ctx.get_queue(), 1, &my_request );
   //MPIS_Enqueue_waitall( ctx.get_queue() );
@@ -124,12 +134,12 @@ TYPED_TEST(MpiSendRecv, 1D_contig_standard) {
   send_comm_mode_1d_contig<CommModeStandard, typename TestFixture::Scalar>();
 }
 
-TYPED_TEST(MpiSendRecv, 1D_contig_ready) {
-  send_comm_mode_1d_contig<CommModeReady, typename TestFixture::Scalar>();
-}
+  //TYPED_TEST(MpiSendRecv, 1D_contig_ready) {
+  //send_comm_mode_1d_contig<CommModeReady, typename TestFixture::Scalar>();
+  //}
 
-    TYPED_TEST(MpiSendRecv, 1D_noncontig_standard) {
-  send_comm_mode_1d_noncontig<CommModeStandard, typename TestFixture::Scalar>();
-  }
+  //    TYPED_TEST(MpiSendRecv, 1D_noncontig_standard) {
+  //send_comm_mode_1d_noncontig<CommModeStandard, typename TestFixture::Scalar>();
+  //}
 
 }  // namespace

@@ -57,11 +57,13 @@ void pingpong_comm_mode_1d_contig() {
     KokkosComm::Experimental::stream::recv(recv_buffer, 0, 0, MPI_COMM_WORLD, ctx.get_mem_info(), &my_reqs[0]);
     KokkosComm::Experimental::stream::send(send_buffer, 0, 0, MPI_COMM_WORLD, ctx.get_mem_info(), &my_reqs[1]);
   }
-  MPIS_Matchall(2, my_reqs, MPI_STATUS_IGNORE);
+  std::vector<MPIS_Request> matched(2);
+  MPIS_Matchall(2, my_reqs, matched.data(), ctx.get_mem_info());
   
   MPIS_Enqueue_startall( ctx.get_queue(), 2, my_reqs );
-  MPIS_Enqueue_waitall(ctx.get_queue());
-  MPIS_Queue_wait( ctx.get_queue() );
+  MPIS_Enqueue_waitall(ctx.get_queue(), 2, my_reqs, MPI_STATUS_IGNORE);
+  MPIS_Queue my_queue = ctx.get_queue();
+  MPIS_Queue_wait( &my_queue);
   std::cerr << " after start all" << std::endl;
 
   if( 1 == rank) {

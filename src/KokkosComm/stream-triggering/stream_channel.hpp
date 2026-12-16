@@ -62,7 +62,7 @@ class StreamChannel {
       else{
 	my_stream_ = nullptr;
       }
-      MPIS_Queue_init(&my_queue_, CXI, &my_stream_);
+      MPIS_Queue_create(&my_queue_, CXI, mem_info_, &my_stream_);
   }
 
   ~StreamChannel()
@@ -165,7 +165,8 @@ class StreamChannel {
         comm_, mem_info_,
 	&send_reqs_.back()
     );
-    MPIS_Match(&send_reqs_.back(), MPI_STATUS_IGNORE);
+    MPIS_Request matched;
+    MPIS_Match(send_reqs_.back(), &matched, mem_info_);
     Kokkos::Tools::popRegion();
     return &send_reqs_.back();
   }
@@ -183,7 +184,8 @@ class StreamChannel {
 	mem_info_,
 	&recv_reqs_.back()
     );
-    MPIS_Match(&recv_reqs_.back(), MPI_STATUS_IGNORE);
+    MPIS_Request matched;
+    MPIS_Match(recv_reqs_.back(), &matched, mem_info_);
     Kokkos::Tools::popRegion();
     return &recv_reqs_.back();
   }
@@ -225,7 +227,7 @@ class StreamChannel {
   int wait( MPIS_Request* my_req){
     Kokkos::Tools::pushRegion("KokkosComm::StreamChannel::wait");
     MPIS_Wait(my_req, MPI_STATUS_IGNORE);
-    MPIS_Queue_wait( my_queue_ );
+    MPIS_Queue_wait( &my_queue_ );
     Kokkos::Tools::popRegion();
     return MPIS_SUCCESS;
   }
@@ -235,7 +237,7 @@ class StreamChannel {
     for(int i = 0; i < len; ++i){
       MPIS_Wait(&my_req[i], MPI_STATUS_IGNORE);
     }
-    MPIS_Queue_wait( my_queue_ );
+    MPIS_Queue_wait( &my_queue_ );
     Kokkos::Tools::popRegion();
     return MPIS_SUCCESS;
   }  
@@ -246,8 +248,9 @@ class StreamChannel {
     //reqs.reserve(send_reqs_.size() + recv_reqs_.size());
     //reqs.insert(reqs.end(), std::make_move_iterator(send_reqs_.begin()), std::make_move_iterator(send_reqs_.end()));
     //reqs.insert(reqs.end(), std::make_move_iterator(recv_reqs_.begin()), std::make_move_iterator(recv_reqs_.end()));
-    MPIS_Enqueue_waitall( my_queue_);
-    MPIS_Queue_wait( my_queue_ );
+    MPIS_Enqueue_waitall( my_queue_, send_reqs_.size(), &send_reqs_[0], MPI_STATUS_IGNORE);
+    MPIS_Enqueue_waitall( my_queue_, recv_reqs_.size(), &recv_reqs_[0], MPI_STATUS_IGNORE);
+    MPIS_Queue_wait( &my_queue_ );
     Kokkos::Tools::popRegion();
     return MPIS_SUCCESS;
   }

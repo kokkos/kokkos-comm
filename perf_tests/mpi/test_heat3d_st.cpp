@@ -380,7 +380,8 @@ struct SystemKC {
       KokkosComm::Experimental::stream::recv(T_back, comm.back, 0, comm.comm, comm.ctx.get_mem_info(), &reqs_[active_reqs++]);
       KokkosComm::Experimental::stream::send(T_back_out, comm.back, 0, comm.comm, comm.ctx.get_mem_info(), &reqs_[active_reqs++]);
     }
-    MPIS_Matchall(active_reqs, reqs_, MPI_STATUS_IGNORE);
+    std::vector<MPIS_Request> matched(active_reqs);
+    MPIS_Matchall(active_reqs, reqs_, matched.data(), comm.ctx.get_mem_info());
   }
 
   void exchange_T_halo() {
@@ -392,7 +393,7 @@ struct SystemKC {
   }
 
   void compute_surface_dT() {
-    MPIS_Enqueue_waitall(comm.ctx.get_queue());
+    MPIS_Enqueue_waitall(comm.ctx.get_queue(), active_reqs, reqs_, MPI_STATUS_IGNORE);
     using policy_t = Kokkos::MDRangePolicy<Kokkos::Rank<2>, int>;
     int x          = T.extent(0);
     int y          = T.extent(1);
