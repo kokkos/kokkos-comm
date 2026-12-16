@@ -59,6 +59,8 @@ void pingpong_comm_mode_1d_contig() {
   }
   std::vector<MPIS_Request> matched(2);
   MPIS_Matchall(2, my_reqs, matched.data(), ctx.get_mem_info());
+  MPIS_Request_freeall(2, &my_reqs[0]);
+  std::copy(matched.begin(), matched.end(), my_reqs);
   
   MPIS_Enqueue_startall( ctx.get_queue(), 2, my_reqs );
   MPIS_Enqueue_waitall(ctx.get_queue(), 2, my_reqs, MPI_STATUS_IGNORE);

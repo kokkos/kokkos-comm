@@ -46,6 +46,8 @@ namespace stream {
     void block(int num_of_reqs, MPIS_Request reqs[]){
       std::vector<MPIS_Request> matched(num_of_reqs);
       MPIS_Matchall(num_of_reqs, &reqs[0], matched.data(), _mem_info);
+      MPIS_Request_freeall(num_of_reqs, &reqs[0]);
+      std::copy(matched.begin(), matched.end(), reqs);
       MPIS_Enqueue_startall( _my_queue, num_of_reqs, &reqs[0]);
       MPIS_Enqueue_waitall( _my_queue, num_of_reqs, &reqs[0], MPI_STATUS_IGNORE);
       MPIS_Queue_wait( &_my_queue);

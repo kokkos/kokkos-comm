@@ -167,6 +167,8 @@ class StreamChannel {
     );
     MPIS_Request matched;
     MPIS_Match(send_reqs_.back(), &matched, mem_info_);
+    MPIS_Request_free(&send_reqs_.back());
+    send_reqs_.back() = matched;
     Kokkos::Tools::popRegion();
     return &send_reqs_.back();
   }
@@ -186,6 +188,8 @@ class StreamChannel {
     );
     MPIS_Request matched;
     MPIS_Match(recv_reqs_.back(), &matched, mem_info_);
+    MPIS_Request_free(&recv_reqs_.back());
+    recv_reqs_.back() = matched;
     Kokkos::Tools::popRegion();
     return &recv_reqs_.back();
   }
@@ -217,8 +221,8 @@ class StreamChannel {
     for (auto& req : recv_reqs_) {
       mpi_reqs.push_back(req.request());
     }*/
-    MPIS_Enqueue_startall( my_queue_, recv_reqs_.size(), &recv_reqs_[0]);
-    MPIS_Enqueue_startall( my_queue_, send_reqs_.size(), &send_reqs_[0]);
+    MPIS_Enqueue_startall( my_queue_, recv_reqs_.size(), recv_reqs_.data());
+    MPIS_Enqueue_startall( my_queue_, send_reqs_.size(), send_reqs_.data());
     Kokkos::Tools::popRegion();
     return MPIS_SUCCESS;
   }
@@ -248,8 +252,8 @@ class StreamChannel {
     //reqs.reserve(send_reqs_.size() + recv_reqs_.size());
     //reqs.insert(reqs.end(), std::make_move_iterator(send_reqs_.begin()), std::make_move_iterator(send_reqs_.end()));
     //reqs.insert(reqs.end(), std::make_move_iterator(recv_reqs_.begin()), std::make_move_iterator(recv_reqs_.end()));
-    MPIS_Enqueue_waitall( my_queue_, send_reqs_.size(), &send_reqs_[0], MPI_STATUS_IGNORE);
-    MPIS_Enqueue_waitall( my_queue_, recv_reqs_.size(), &recv_reqs_[0], MPI_STATUS_IGNORE);
+    MPIS_Enqueue_waitall( my_queue_, send_reqs_.size(), send_reqs_.data(), MPI_STATUS_IGNORE);
+    MPIS_Enqueue_waitall( my_queue_, recv_reqs_.size(), recv_reqs_.data(), MPI_STATUS_IGNORE);
     MPIS_Queue_wait( &my_queue_ );
     Kokkos::Tools::popRegion();
     return MPIS_SUCCESS;
