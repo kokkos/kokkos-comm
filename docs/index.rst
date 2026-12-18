@@ -42,6 +42,7 @@ Documentation Content
    api/core
    api/mpi
    api/nccl
+   api/rccl
    api/channel
 
 .. toctree::

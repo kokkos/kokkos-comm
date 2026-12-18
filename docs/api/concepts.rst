@@ -62,6 +62,22 @@ Types implementing the ``CommunicationSpace`` concept
 
     .. cpp:type:: rank_type = int
 
+.. cpp:class:: Experimental::RcclSpace
+
+    .. cpp:type:: communication_space = RcclSpace
+
+    .. cpp:type:: communicator_type = ncclComm_t
+
+    .. cpp:type:: request_type = hipEvent_t
+
+    .. cpp:type:: datatype_type = ncclDataType_t
+
+    .. cpp:type:: reduction_op_type = ncclRedOp_t
+
+    .. cpp:type:: size_type = int
+
+    .. cpp:type:: rank_type = int
+
 
 .. cpp:concept:: template <typename T> ReductionOperator
 

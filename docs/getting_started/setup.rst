@@ -33,6 +33,12 @@ System requirements
     * - CUDA Toolkit (runtime)
       - Required when enabling the NCCL backend
 
+    * - RCCL
+      - 2.20+
+
+    * - HIP runtime
+      - Required when enabling the RCCL backend
+
 
 Kokkos Comm will attempt to support the `same systems and toolchains as Kokkos <https://kokkos.org/kokkos-core-wiki/get-started/requirements.html>`_.
 
@@ -134,6 +140,10 @@ You can enable communication backends by configuring with ``-DKokkosComm_ENABLE_
     * * ``KokkosComm_ENABLE_NCCL``
       * ``OFF``
       * Build with NCCL backend (experimental).
+
+    * * ``KokkosComm_ENABLE_RCCL``
+      * ``OFF``
+      * Build with RCCL backend (experimental).
 
 Behavior tuning
 ---------------
