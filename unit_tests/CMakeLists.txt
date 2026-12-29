@@ -14,6 +14,7 @@ enable_testing()
 if(NOT TARGET KokkosComm::KokkosComm)
   find_package(KokkosComm REQUIRED)
 endif()
+
 # MPI is used in standalone when setting up the GTest environment.
 find_package(MPI REQUIRED)
 
@@ -218,6 +219,54 @@ if(KokkosComm_ENABLE_NCCL)
     NCCL
     NUM_PES 2
     FILES test_main.cpp nccl/test_reduce.cpp nccl/utils.cpp
+    LIBRARIES KokkosComm::KokkosComm MPI::MPI_CXX
+  )
+endif()
+
+# --- RCCL backend unit tests --- #
+if(KokkosComm_ENABLE_RCCL)
+  kc_add_unit_test(smoke.rccl.1pe-multi_gpu RCCL NUM_PES 1 FILES rccl/test_rccl.cpp)
+
+  kc_add_unit_test(
+    test.rccl.p2p
+    RCCL
+    NUM_PES 2
+    FILES test_main.cpp rccl/test_point_to_point.cpp rccl/utils.cpp
+    LIBRARIES KokkosComm::KokkosComm MPI::MPI_CXX
+  )
+  kc_add_unit_test(
+    test.rccl.broadcast
+    RCCL
+    NUM_PES 2
+    FILES test_main.cpp rccl/test_broadcast.cpp rccl/utils.cpp
+    LIBRARIES KokkosComm::KokkosComm MPI::MPI_CXX
+  )
+  kc_add_unit_test(
+    test.rccl.all-gather
+    RCCL
+    NUM_PES 2
+    FILES test_main.cpp rccl/test_allgather.cpp rccl/utils.cpp
+    LIBRARIES KokkosComm::KokkosComm MPI::MPI_CXX
+  )
+  kc_add_unit_test(
+    test.rccl.all-to-all
+    RCCL
+    NUM_PES 2
+    FILES test_main.cpp rccl/test_alltoall.cpp rccl/utils.cpp
+    LIBRARIES KokkosComm::KokkosComm MPI::MPI_CXX
+  )
+  kc_add_unit_test(
+    test.rccl.all-reduce
+    RCCL
+    NUM_PES 2
+    FILES test_main.cpp rccl/test_allreduce.cpp rccl/utils.cpp
+    LIBRARIES KokkosComm::KokkosComm MPI::MPI_CXX
+  )
+  kc_add_unit_test(
+    test.rccl.reduce
+    RCCL
+    NUM_PES 2
+    FILES test_main.cpp rccl/test_reduce.cpp rccl/utils.cpp
     LIBRARIES KokkosComm::KokkosComm MPI::MPI_CXX
   )
 endif()

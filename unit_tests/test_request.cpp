@@ -15,6 +15,12 @@
 
 #include <KokkosComm/KokkosComm.hpp>
 
+#if defined(KOKKOSCOMM_ENABLE_NCCL)
+#include <cuda_runtime.h>
+#elif defined(KOKKOSCOMM_ENABLE_RCCL)
+#include <hip/hip_runtime.h>
+#endif
+
 using RequestType = KokkosComm::Request<KokkosComm::DefaultCommunicationSpace>;
 
 static_assert(!std::is_copy_constructible_v<RequestType>);
@@ -27,6 +33,10 @@ auto make_ready_request(RequestType& request) -> void {
   Kokkos::Cuda space;
   request.capture_stream_state(space.cuda_stream());
   EXPECT_EQ(cudaStreamSynchronize(space.cuda_stream()), cudaSuccess);
+#elif defined(KOKKOSCOMM_ENABLE_RCCL)
+  Kokkos::HIP space;
+  request.capture_stream_state(space.hip_stream());
+  EXPECT_EQ(hipStreamSynchronize(space.hip_stream()), hipSuccess);
 #else
   EXPECT_EQ(MPI_Ibarrier(MPI_COMM_SELF, request.request_ptr()), MPI_SUCCESS);
 #endif
@@ -53,6 +63,22 @@ class PendingRequestOperation {
         cudaSuccess
     );
     request_.capture_stream_state(stream_);
+#elif defined(KOKKOSCOMM_ENABLE_RCCL)
+    EXPECT_EQ(hipStreamCreateWithFlags(&stream_, hipStreamNonBlocking), hipSuccess);
+    EXPECT_EQ(
+        hipLaunchHostFunc(
+            stream_,
+            [](void* operation) {
+              auto& pending = *static_cast<PendingRequestOperation*>(operation);
+              while (!pending.release_.load(std::memory_order_acquire)) {
+              }
+              pending.finished_.store(true, std::memory_order_release);
+            },
+            this
+        ),
+        hipSuccess
+    );
+    request_.capture_stream_state(stream_);
 #else
     EXPECT_EQ(MPI_Irecv(&received_, 1, MPI_INT, 0, 126, MPI_COMM_SELF, request_.request_ptr()), MPI_SUCCESS);
 #endif
@@ -61,6 +87,8 @@ class PendingRequestOperation {
   auto complete() -> void {
     if (completed_) return;
 #if defined(KOKKOSCOMM_ENABLE_NCCL)
+    release_.store(true, std::memory_order_release);
+#elif defined(KOKKOSCOMM_ENABLE_RCCL)
     release_.store(true, std::memory_order_release);
 #else
     MPI_Request send = MPI_REQUEST_NULL;
@@ -73,6 +101,8 @@ class PendingRequestOperation {
   auto expect_completed() const -> void {
 #if defined(KOKKOSCOMM_ENABLE_NCCL)
     EXPECT_TRUE(finished_.load(std::memory_order_acquire));
+#elif defined(KOKKOSCOMM_ENABLE_RCCL)
+    EXPECT_TRUE(finished_.load(std::memory_order_acquire));
 #else
     EXPECT_EQ(received_, sent_);
 #endif
@@ -84,6 +114,9 @@ class PendingRequestOperation {
 #if defined(KOKKOSCOMM_ENABLE_NCCL)
     EXPECT_EQ(cudaStreamSynchronize(stream_), cudaSuccess);
     EXPECT_EQ(cudaStreamDestroy(stream_), cudaSuccess);
+#elif defined(KOKKOSCOMM_ENABLE_RCCL)
+    EXPECT_EQ(hipStreamSynchronize(stream_), hipSuccess);
+    EXPECT_EQ(hipStreamDestroy(stream_), hipSuccess);
 #endif
     expect_completed();
   }
@@ -93,6 +126,10 @@ class PendingRequestOperation {
   bool completed_ = false;
 #if defined(KOKKOSCOMM_ENABLE_NCCL)
   cudaStream_t stream_ = nullptr;
+  std::atomic<bool> release_{false};
+  std::atomic<bool> finished_{false};
+#elif defined(KOKKOSCOMM_ENABLE_RCCL)
+  hipStream_t stream_ = nullptr;
   std::atomic<bool> release_{false};
   std::atomic<bool> finished_{false};
 #else
@@ -399,6 +436,101 @@ TEST(Request, SuccessfulTestRetiresCallbacksAndManagedView) {
   Kokkos::deep_copy(space, view, 42);
   RequestType request;
   request.capture_stream_state(space.cuda_stream());
+  expect_completion_through_test(request, view, [&] { release.store(true, std::memory_order_release); });
+  auto host = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, view);
+  EXPECT_EQ(host(0), 42);
+}
+
+#elif defined(KOKKOSCOMM_ENABLE_RCCL)
+
+TEST(Request, ActiveMovesAndVectorRelocationPreserveCompletion) {
+  Kokkos::HIP space;
+  Kokkos::View<int*, Kokkos::HIPSpace> view("request_data", 1);
+  Kokkos::deep_copy(space, view, 42);
+  RequestType destination;
+  RequestType::request_type native;
+  int callbacks = 0;
+  {
+    RequestType source;
+    source.extend_view_lifetime(view);
+    source.add_callback([&] { ++callbacks; });
+    source.capture_stream_state(space.hip_stream());
+    native = source.request();
+    RequestType moved(std::move(source));
+    EXPECT_EQ(source.request(), nullptr);
+    EXPECT_TRUE(source.test());
+    EXPECT_EQ(moved.request(), native);
+    std::vector<RequestType> requests;
+    requests.reserve(1);
+    requests.push_back(std::move(moved));
+    requests.emplace_back();
+    destination = std::move(requests.front());
+    EXPECT_EQ(requests.front().request(), nullptr);
+  }
+  auto& alias = destination;
+  destination = std::move(alias);
+  EXPECT_EQ(destination.request(), native);
+  destination.wait();
+  EXPECT_EQ(destination.request(), nullptr);
+  EXPECT_EQ(callbacks, 1);
+  auto host = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, view);
+  EXPECT_EQ(host(0), 42);
+  EXPECT_TRUE(destination.test());
+  EXPECT_EQ(callbacks, 1);
+  destination.capture_stream_state(space.hip_stream());
+  while (!destination.test()) {
+  }
+  EXPECT_EQ(destination.request(), nullptr);
+}
+
+TEST(Request, IncompleteTestPreservesEventAndCallbacks) {
+  Kokkos::HIP space;
+  std::atomic<bool> release{false};
+  ASSERT_EQ(
+      hipLaunchHostFunc(
+          space.hip_stream(),
+          [](void* flag) {
+            auto& ready = *static_cast<std::atomic<bool>*>(flag);
+            while (!ready.load(std::memory_order_acquire)) {
+            }
+          },
+          &release
+      ),
+      hipSuccess
+  );
+  RequestType request;
+  int callbacks = 0;
+  request.add_callback([&] { ++callbacks; });
+  request.capture_stream_state(space.hip_stream());
+  auto event = request.request();
+  EXPECT_FALSE(request.test());
+  EXPECT_EQ(request.request(), event);
+  EXPECT_EQ(callbacks, 0);
+  release.store(true, std::memory_order_release);
+  request.wait();
+  EXPECT_EQ(request.request(), nullptr);
+  EXPECT_EQ(callbacks, 1);
+}
+
+TEST(Request, SuccessfulTestRetiresCallbacksAndManagedView) {
+  Kokkos::HIP space;
+  Kokkos::View<int*, Kokkos::HIPSpace> view("poll_data", 1);
+  std::atomic<bool> release{false};
+  ASSERT_EQ(
+      hipLaunchHostFunc(
+          space.hip_stream(),
+          [](void* flag) {
+            auto& ready = *static_cast<std::atomic<bool>*>(flag);
+            while (!ready.load(std::memory_order_acquire)) {
+            }
+          },
+          &release
+      ),
+      hipSuccess
+  );
+  Kokkos::deep_copy(space, view, 42);
+  RequestType request;
+  request.capture_stream_state(space.hip_stream());
   expect_completion_through_test(request, view, [&] { release.store(true, std::memory_order_release); });
   auto host = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, view);
   EXPECT_EQ(host(0), 42);

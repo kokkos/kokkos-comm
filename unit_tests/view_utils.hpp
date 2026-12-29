@@ -59,15 +59,19 @@ struct CountFunctor {
 
 }  // namespace Impl
 
-template <typename T, size_t R, typename... Extents>
-auto build_view(Contig, const std::string& name, Extents... exts) {
+template <typename T, size_t R, typename Exec, typename... Extents>
+auto build_view(const Exec& exec, Contig, const std::string& name, Extents... exts) {
   static_assert(sizeof...(exts) == R, "Number of extents must match Rank");
-  return Kokkos::View<Impl::Stars<T, R>>(name, exts...);
+
+  return Kokkos::View<Impl::Stars<T, R>>(Kokkos::view_alloc(exec, name), exts...);
 }
-template <typename T, size_t R, typename... Extents>
-auto build_view(NonContig, const std::string& name, Extents... exts) {
+
+template <typename T, size_t R, typename Exec, typename... Extents>
+auto build_view(const Exec& exec, NonContig, const std::string& name, Extents... exts) {
   static_assert(sizeof...(exts) == R, "Number of extents must match Rank");
-  Kokkos::View<Impl::Stars<T, R + 1>, Kokkos::LayoutRight> v(name, exts..., 2);
+
+  Kokkos::View<Impl::Stars<T, R + 1>, Kokkos::LayoutRight> v(Kokkos::view_alloc(exec, name), exts..., 2);
+
   return [&]<size_t... Is>(std::index_sequence<Is...>) { return Kokkos::subview(v, (void(Is), Kokkos::ALL)..., 1); }
   (std::make_index_sequence<R>{});
 }

@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// SPDX-FileCopyrightText: Copyright Contributors to the Kokkos project
+
+#include <cstdint>
+
+#include <gtest/gtest.h>
+#include <Kokkos_Core.hpp>
+#include <rccl/rccl.h>
+
+#include <KokkosComm/KokkosComm.hpp>
+
+#include "utils.hpp"
+
+namespace {
+
+using ExecSpace = Kokkos::HIP;
+using CommSpace = KokkosComm::Experimental::RcclSpace;
+
+template <typename T>
+class PointToPoint : public testing::Test {
+ public:
+  using Scalar = T;
+};
+using ScalarTypes = ::testing::Types<int, int64_t, float, double>;
+
+TYPED_TEST_SUITE(PointToPoint, ScalarTypes);
+
+template <typename Scalar>
+auto p2p_contig_1d() -> void {
+  auto& rccl_ctx  = test_utils::RcclCtx::get();
+  const auto exec = Kokkos::HIP(rccl_ctx.stream());
+  const auto comm = rccl_ctx.comm();
+  const int size  = rccl_ctx.size();
+  const int rank  = rccl_ctx.rank();
+  if (size < 2) {
+    GTEST_SKIP() << "Requires >= 2 ranks (" << size << " provided)";
+  }
+  int src = 0;
+  int dst = 1;
+
+  Kokkos::View<Scalar*> v("v", 10'000);
+  if (rank == src) {
+    Kokkos::parallel_for(
+        Kokkos::RangePolicy(exec, 0, v.extent(0)), KOKKOS_LAMBDA(const int i) { v(i) = i; }
+    );
+
+    KokkosComm::Experimental::rccl::send(exec, v, dst, comm).wait();
+  } else if (rank == dst) {
+    KokkosComm::Experimental::rccl::recv(exec, v, src, comm).wait();
+
+    int errs;
+    Kokkos::parallel_reduce(
+        v.extent(0), KOKKOS_LAMBDA(const int i, int& lsum) { lsum += v(i) != Scalar(i); }, errs
+    );
+    ASSERT_EQ(errs, 0);
+  }
+}
+
+template <typename Scalar>
+auto p2p_noncontig_1d() -> void {
+  auto& rccl_ctx  = test_utils::RcclCtx::get();
+  const auto exec = Kokkos::HIP(rccl_ctx.stream());
+  const auto comm = rccl_ctx.comm();
+  const int size  = rccl_ctx.size();
+  const int rank  = rccl_ctx.rank();
+  if (size < 2) {
+    GTEST_SKIP() << "Requires >= 2 ranks (" << size << " provided)";
+  }
+  int src = 0;
+  int dst = 1;
+
+  Kokkos::View<Scalar**, Kokkos::LayoutRight> v("v", 100, 100);
+  auto sv = Kokkos::subview(v, Kokkos::ALL, 2);
+  if (rank == src) {
+    Kokkos::parallel_for(
+        Kokkos::RangePolicy(exec, 0, sv.extent(0)), KOKKOS_LAMBDA(const int i) { sv(i) = i; }
+    );
+
+    KokkosComm::Experimental::rccl::send(exec, sv, dst, comm).wait();
+  } else if (rank == dst) {
+    KokkosComm::Experimental::rccl::recv(exec, sv, src, comm).wait();
+
+    int errs;
+    Kokkos::parallel_reduce(
+        sv.extent(0), KOKKOS_LAMBDA(const int i, int& lsum) { lsum += sv(i) != Scalar(i); }, errs
+    );
+    ASSERT_EQ(errs, 0);
+  }
+}
+
+TYPED_TEST(PointToPoint, Contiguous1D) { p2p_contig_1d<typename TestFixture::Scalar>(); }
+TYPED_TEST(PointToPoint, NonContiguous1D) { p2p_noncontig_1d<typename TestFixture::Scalar>(); }
+
+}  // namespace

@@ -7,6 +7,8 @@
 #include "view_utils.hpp"
 #if defined(KOKKOSCOMM_ENABLE_NCCL)
 #include "nccl/utils.hpp"
+#elif defined(KOKKOSCOMM_ENABLE_RCCL)
+#include "rccl/utils.hpp"
 #endif
 
 namespace {
@@ -16,6 +18,9 @@ void test_core_send_recv(const View& v) {
 #if defined(KOKKOSCOMM_ENABLE_NCCL)
   auto& nccl_ctx = test_utils::NcclCtx::get();
   auto raw_comm  = nccl_ctx.comm();
+#elif defined(KOKKOSCOMM_ENABLE_RCCL)
+  auto& rccl_ctx = test_utils::RcclCtx::get();
+  auto raw_comm  = rccl_ctx.comm();
 #else
   auto raw_comm = MPI_COMM_WORLD;
 #endif
@@ -46,7 +51,7 @@ class SendRecv : public ::testing::Test {
   using Scalar = T;
 };
 
-#if defined(KOKKOSCOMM_ENABLE_NCCL)
+#if defined(KOKKOSCOMM_ENABLE_NCCL) || defined(KOKKOSCOMM_ENABLE_RCCL)
 using ScalarTypes = ::testing::Types<float, double, int, int64_t>;
 #else
 using ScalarTypes =
@@ -55,19 +60,23 @@ using ScalarTypes =
 TYPED_TEST_SUITE(SendRecv, ScalarTypes);
 
 TYPED_TEST(SendRecv, Contig1D) {
-  auto v = test_utils::build_view<typename TestFixture::Scalar, 1>(test_utils::Contig{}, "v", 1013);
+  auto exec = Kokkos::DefaultExecutionSpace{};
+  auto v    = test_utils::build_view<typename TestFixture::Scalar, 1>(exec, test_utils::Contig{}, "v", 1013);
   test_core_send_recv(v);
 }
 TYPED_TEST(SendRecv, NonContig1D) {
-  auto v = test_utils::build_view<typename TestFixture::Scalar, 1>(test_utils::NonContig{}, "v", 1013);
+  auto exec = Kokkos::DefaultExecutionSpace{};
+  auto v    = test_utils::build_view<typename TestFixture::Scalar, 1>(exec, test_utils::NonContig{}, "v", 1013);
   test_core_send_recv(v);
 }
 TYPED_TEST(SendRecv, Contig2D) {
-  auto v = test_utils::build_view<typename TestFixture::Scalar, 2>(test_utils::Contig{}, "v", 137, 17);
+  auto exec = Kokkos::DefaultExecutionSpace{};
+  auto v    = test_utils::build_view<typename TestFixture::Scalar, 2>(exec, test_utils::Contig{}, "v", 137, 17);
   test_core_send_recv(v);
 }
 TYPED_TEST(SendRecv, NonContig2D) {
-  auto v = test_utils::build_view<typename TestFixture::Scalar, 2>(test_utils::NonContig{}, "v", 137, 17);
+  auto exec = Kokkos::DefaultExecutionSpace{};
+  auto v    = test_utils::build_view<typename TestFixture::Scalar, 2>(exec, test_utils::NonContig{}, "v", 137, 17);
   test_core_send_recv(v);
 }
 

@@ -8,6 +8,8 @@
 
 #if defined(KOKKOSCOMM_ENABLE_NCCL)
 #include "nccl/utils.hpp"
+#elif defined(KOKKOSCOMM_ENABLE_RCCL)
+#include "rccl/utils.hpp"
 #endif
 
 namespace {
@@ -20,7 +22,7 @@ class AllReduce : public testing::Test {
  public:
   using Scalar = T;
 };
-#if defined(KOKKOSCOMM_ENABLE_NCCL)
+#if defined(KOKKOSCOMM_ENABLE_NCCL) || defined(KOKKOSCOMM_ENABLE_RCCL)
 using ScalarTypes = testing::Types<float, double, int, int64_t>;
 #else
 using ScalarTypes =
@@ -38,6 +40,9 @@ auto allreduce_0d() -> void {
 #if defined(KOKKOSCOMM_ENABLE_NCCL)
   auto& nccl_ctx = test_utils::NcclCtx::get();
   auto raw_comm  = nccl_ctx.comm();
+#elif defined(KOKKOSCOMM_ENABLE_RCCL)
+  auto& rccl_ctx = test_utils::RcclCtx::get();
+  auto raw_comm  = rccl_ctx.comm();
 #else
   auto raw_comm = MPI_COMM_WORLD;
 #endif
@@ -75,6 +80,9 @@ auto allreduce_contig_1d() -> void {
 #if defined(KOKKOSCOMM_ENABLE_NCCL)
   auto& nccl_ctx = test_utils::NcclCtx::get();
   auto raw_comm  = nccl_ctx.comm();
+#elif defined(KOKKOSCOMM_ENABLE_RCCL)
+  auto& rccl_ctx = test_utils::RcclCtx::get();
+  auto raw_comm  = rccl_ctx.comm();
 #else
   auto raw_comm = MPI_COMM_WORLD;
 #endif
