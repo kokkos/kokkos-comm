@@ -9,8 +9,6 @@ project(
   HOMEPAGE_URL "https://kokkos.org/kokkos-comm/"
 )
 
-list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
-
 # --- OPTIONS --- #
 option(KokkosComm_ENABLE_PERFTESTS "Build Kokkos Comm perf tests" OFF)
 option(KokkosComm_ENABLE_TESTS "Build Kokkos Comm unit tests" OFF)
@@ -33,7 +31,7 @@ find_package(Kokkos 4.7 CONFIG REQUIRED)
 
 if(KokkosComm_ENABLE_MPI)
   find_package(MPI 3 REQUIRED COMPONENTS CXX)
-  include(mpi-vendor)
+  include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/mpi-vendor.cmake")
   kokkoscomm_set_mpi_vendor_variables()
   list(APPEND KOKKOSCOMM_ENABLED_BACKENDS "MPI")
 endif()
@@ -42,7 +40,10 @@ if(KokkosComm_ENABLE_NCCL)
   if(NOT Kokkos_ENABLE_CUDA)
     message(FATAL_ERROR "KokkosComm_ENABLE_NCCL requires Kokkos_ENABLE_CUDA")
   endif()
-  find_package(NCCL 2.20 REQUIRED)
+  block()
+    list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+    find_package(NCCL 2.20 MODULE REQUIRED)
+  endblock()
   # Kokkos Comm uses CUDA runtime headers directly
   find_package(CUDAToolkit REQUIRED)
   list(APPEND KOKKOSCOMM_ENABLED_BACKENDS "NCCL")

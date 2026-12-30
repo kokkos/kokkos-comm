@@ -42,8 +42,7 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(fmt)
 
-list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../cmake")
-include(kc-test)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/kc-test.cmake")
 
 # --- Core API unit tests --- #
 kc_add_unit_test(test.core.send-recv CORE NUM_PES 2 FILES test_main.cpp test_send_recv.cpp)

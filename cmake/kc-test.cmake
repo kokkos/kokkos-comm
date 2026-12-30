@@ -16,18 +16,18 @@ function(kc_add_unit_test name)
     target_link_libraries(${name} PRIVATE KokkosComm::KokkosComm MPI::MPI_CXX)
     if(KokkosComm_ENABLE_NCCL)
       target_sources(${name} PRIVATE nccl/utils.cpp)
-      target_link_libraries(${name} PRIVATE NCCL::NCCL CUDA::cudart)
+      target_link_libraries(${name} PRIVATE NCCL::nccl CUDA::cudart)
     endif()
   elseif(UT_MPI)
     target_link_libraries(${name} PRIVATE MPI::MPI_CXX)
   elseif(UT_NCCL)
-    target_link_libraries(${name} PRIVATE NCCL::NCCL CUDA::cudart)
+    target_link_libraries(${name} PRIVATE NCCL::nccl CUDA::cudart)
   endif()
 
   add_test(
     NAME ${name}
-    COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} ${UT_NUM_PES}
-            ${MPIEXEC_PREFLAGS} ./${name} ${MPIEXEC_POSTFLAGS}
+    COMMAND
+      ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} ${UT_NUM_PES} ${MPIEXEC_PREFLAGS} ./${name} ${MPIEXEC_POSTFLAGS}
   )
 endfunction()
 
@@ -48,17 +48,17 @@ function(kc_add_perf_test name)
   if(PT_CORE)
     target_link_libraries(${name} PRIVATE KokkosComm::KokkosComm MPI::MPI_CXX)
     if(KokkosComm_ENABLE_NCCL)
-      target_link_libraries(${name} PRIVATE NCCL::NCCL CUDA::cudart)
+      target_link_libraries(${name} PRIVATE NCCL::nccl CUDA::cudart)
     endif()
   elseif(PT_MPI)
     target_link_libraries(${name} PRIVATE MPI::MPI_CXX)
   elseif(PT_NCCL)
-    target_link_libraries(${name} PRIVATE NCCL::NCCL CUDA::cudart)
+    target_link_libraries(${name} PRIVATE NCCL::nccl CUDA::cudart)
   endif()
 
   add_test(
     NAME ${name}
-    COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} ${PT_NUM_PES}
-            ${MPIEXEC_PREFLAGS} ./${name} ${MPIEXEC_POSTFLAGS}
+    COMMAND
+      ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} ${PT_NUM_PES} ${MPIEXEC_PREFLAGS} ./${name} ${MPIEXEC_POSTFLAGS}
   )
 endfunction()
