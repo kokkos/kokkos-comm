@@ -27,8 +27,7 @@ set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
 set(BENCHMARK_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(benchmark)
 
-list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../cmake")
-include(kc-test)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/kc-test.cmake")
 
 if(KokkosComm_ENABLE_MPI)
   kc_add_perf_test(bench.mpi.p2p MPI NUM_PES 2 FILES bench_main.cpp mpi/test_sendrecv.cpp LIBRARIES KokkosComm::KokkosComm)

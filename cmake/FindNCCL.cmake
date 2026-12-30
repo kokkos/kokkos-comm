@@ -7,11 +7,11 @@
 # ## Imported Targets
 #
 # This module provides the following imported targets, if found:
-# - `NCCL::NCCL`: The NCCL library
+# - `NCCL::nccl`: The NCCL library
 #
 # ## Result Variables
 #
-# This will define the following variables:
+# When reusing an existing target, only NCCL_FOUND is guaranteed.
 # - `NCCL_FOUND`: True if the system has the NCCL library.
 # - `NCCL_VERSION`: The version of the NCCL library which was found.
 # - `NCCL_INCLUDE_DIRS`: Include directories needed to use NCCL.
@@ -23,17 +23,37 @@
 # - `NCCL_INCLUDE_DIR`: The directory containing `nccl.h`.
 # - `NCCL_LIBRARY`: The path to the NCCL library.
 
-find_package(PkgConfig)
+include(FindPackageHandleStandardArgs)
+
+# A recursive config lookup inherits the caller's version and EXACT request.
+# Keep it optional so older installations can use the header/library search.
+if(NOT TARGET NCCL::nccl)
+  find_package(NCCL CONFIG QUIET)
+endif()
+
+if(TARGET NCCL::nccl)
+  if(NCCL_VERSION)
+    find_package_handle_standard_args(NCCL REQUIRED_VARS NCCL_VERSION VERSION_VAR NCCL_VERSION)
+  else()
+    # A parent project may provide the target without version metadata.
+    set(NCCL_FOUND TRUE)
+  endif()
+  return()
+endif()
+
+find_package(PkgConfig QUIET)
 if(PKG_CONFIG_FOUND)
-  pkg_check_modules(PC_NCCL QUIET NCCL)
+  pkg_check_modules(PC_NCCL QUIET nccl)
 endif()
 
 find_path(NCCL_INCLUDE_DIR NAMES nccl.h HINTS ${PC_NCCL_INCLUDE_DIRS} PATH_SUFFIXES nccl)
 mark_as_advanced(NCCL_INCLUDE_DIR)
 
-find_library(NCCL_LIBRARY NAMES nccl HINTS ENV ${PC_NCCL_LIBRARY_DIRS})
+find_library(NCCL_LIBRARY NAMES nccl HINTS ${PC_NCCL_LIBRARY_DIRS})
 mark_as_advanced(NCCL_LIBRARY)
 
+# An empty version fails a versioned request if parsing fails. An undefined one does not.
+set(NCCL_VERSION "")
 if(NCCL_INCLUDE_DIR AND EXISTS "${NCCL_INCLUDE_DIR}/nccl.h")
   # Extract version components from the header file
   file(STRINGS "${NCCL_INCLUDE_DIR}/nccl.h" NCCL_VERSION_MAJOR REGEX "^#define[ \t]+NCCL_MAJOR[ \t]+" LIMIT_COUNT 1)
@@ -44,46 +64,30 @@ if(NCCL_INCLUDE_DIR AND EXISTS "${NCCL_INCLUDE_DIR}/nccl.h")
   # Extract just the values from each line
   if(NCCL_VERSION_MAJOR)
     string(REGEX REPLACE "^#define[ \t]+NCCL_MAJOR[ \t]+(.+)" "\\1" NCCL_VERSION_MAJOR "${NCCL_VERSION_MAJOR}")
-    # Remove any template variables like ${nccl:Major}
-    string(REGEX REPLACE "\\$\\{[^}]*\\}" "" NCCL_VERSION_MAJOR "${NCCL_VERSION_MAJOR}")
     string(STRIP "${NCCL_VERSION_MAJOR}" NCCL_VERSION_MAJOR)
   endif()
 
   if(NCCL_VERSION_MINOR)
     string(REGEX REPLACE "^#define[ \t]+NCCL_MINOR[ \t]+(.+)" "\\1" NCCL_VERSION_MINOR "${NCCL_VERSION_MINOR}")
-    # Remove any template variables like ${nccl:Minor}
-    string(REGEX REPLACE "\\$\\{[^}]*\\}" "" NCCL_VERSION_MINOR "${NCCL_VERSION_MINOR}")
     string(STRIP "${NCCL_VERSION_MINOR}" NCCL_VERSION_MINOR)
   endif()
 
   if(NCCL_VERSION_PATCH)
     string(REGEX REPLACE "^#define[ \t]+NCCL_PATCH[ \t]+(.+)" "\\1" NCCL_VERSION_PATCH "${NCCL_VERSION_PATCH}")
-    # Remove any template variables like ${nccl:Patch}
-    string(REGEX REPLACE "\\$\\{[^}]*\\}" "" NCCL_VERSION_PATCH "${NCCL_VERSION_PATCH}")
     string(STRIP "${NCCL_VERSION_PATCH}" NCCL_VERSION_PATCH)
   endif()
 
   if(NCCL_VERSION_SUFFIX)
     string(REGEX REPLACE "^#define[ \t]+NCCL_SUFFIX[ \t]+(.+)" "\\1" NCCL_VERSION_SUFFIX "${NCCL_VERSION_SUFFIX}")
-    # Remove quotes and template variables like "${nccl:Suffix}"
     string(REGEX REPLACE "\"([^\"]*)\"" "\\1" NCCL_VERSION_SUFFIX "${NCCL_VERSION_SUFFIX}")
-    string(REGEX REPLACE "\\$\\{[^}]*\\}" "" NCCL_VERSION_SUFFIX "${NCCL_VERSION_SUFFIX}")
     string(STRIP "${NCCL_VERSION_SUFFIX}" NCCL_VERSION_SUFFIX)
   endif()
 
   # Construct the full version string if we have valid numeric values
   if(
-    NCCL_VERSION_MAJOR
-      MATCHES
-      "^[0-9]+$"
-    AND
-      NCCL_VERSION_MINOR
-        MATCHES
-        "^[0-9]+$"
-    AND
-      NCCL_VERSION_PATCH
-        MATCHES
-        "^[0-9]+$"
+    NCCL_VERSION_MAJOR MATCHES "^[0-9]+$"
+    AND NCCL_VERSION_MINOR MATCHES "^[0-9]+$"
+    AND NCCL_VERSION_PATCH MATCHES "^[0-9]+$"
   )
     set(NCCL_VERSION "${NCCL_VERSION_MAJOR}.${NCCL_VERSION_MINOR}.${NCCL_VERSION_PATCH}")
 
@@ -97,38 +101,18 @@ if(NCCL_INCLUDE_DIR AND EXISTS "${NCCL_INCLUDE_DIR}/nccl.h")
   endif()
 endif()
 
-include(FindPackageHandleStandardArgs)
-find_package_handle_standard_args(
-  NCCL
-  FOUND_VAR NCCL_FOUND
-  REQUIRED_VARS
-    NCCL_LIBRARY
-    NCCL_INCLUDE_DIR
-  VERSION_VAR NCCL_VERSION
-)
+find_package_handle_standard_args(NCCL REQUIRED_VARS NCCL_LIBRARY NCCL_INCLUDE_DIR VERSION_VAR NCCL_VERSION)
 
 if(NCCL_FOUND)
   set(NCCL_LIBRARIES ${NCCL_LIBRARY})
   set(NCCL_INCLUDE_DIRS ${NCCL_INCLUDE_DIR})
 
-  if(NOT TARGET NCCL::NCCL)
-    add_library(NCCL::NCCL UNKNOWN IMPORTED)
-    set_target_properties(
-      NCCL::NCCL
-      PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES
-          ${NCCL_INCLUDE_DIRS}
-    )
-
-    if(EXISTS "${NCCL_LIBRARY}")
-      set_target_properties(
-        NCCL::NCCL
-        PROPERTIES
-          IMPORTED_LINK_INTERFACE_LANGUAGES
-            "CXX"
-          IMPORTED_LOCATION
-            "${NCCL_LIBRARY}"
-      )
-    endif()
-  endif()
+  add_library(NCCL::nccl UNKNOWN IMPORTED)
+  set_target_properties(
+    NCCL::nccl
+    PROPERTIES
+      INTERFACE_INCLUDE_DIRECTORIES "${NCCL_INCLUDE_DIRS}"
+      IMPORTED_LINK_INTERFACE_LANGUAGES "CXX"
+      IMPORTED_LOCATION "${NCCL_LIBRARY}"
+  )
 endif()
