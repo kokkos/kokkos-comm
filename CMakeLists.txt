@@ -107,10 +107,9 @@ if(KokkosComm_INSTALL_CMAKE_PACKAGE)
 
   # Generate package config file
   configure_package_config_file(
-    ${PROJECT_SOURCE_DIR}/cmake/Config.cmake.in
+    ${PROJECT_SOURCE_DIR}/cmake/KokkosCommConfig.cmake.in
     ${PROJECT_BINARY_DIR}/cmake/KokkosComm/KokkosCommConfig.cmake
     INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/KokkosComm
-    PATH_VARS PROJECT_NAME PROJECT_VERSION
   )
 
   # Generate package version file
