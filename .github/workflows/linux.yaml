@@ -62,12 +62,12 @@ jobs:
       KOKKOS_INSTALL: ${{ github.workspace }}/_deps/kokkos-install
       COMM_SRC: ${{ github.workspace }}
       COMM_BUILD: ${{ github.workspace }}/build
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - name: Install MPI
         run: |
-          sudo apt-get update && sudo apt-get install -y mpich cmake
+          sudo apt-get update && sudo apt-get install -y mpich libmpich-dev cmake
           which mpirun
           mpirun --version
           which mpicxx
