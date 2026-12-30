@@ -15,7 +15,7 @@ if(NOT TARGET KokkosComm::KokkosComm)
   find_package(KokkosComm REQUIRED)
 endif()
 # MPI is used in standalone when setting up the GTest environment.
-find_package(MPI REQUIRED)
+find_package(MPI REQUIRED COMPONENTS CXX)
 
 include(FetchContent)
 
@@ -80,8 +80,15 @@ if(KokkosComm_ENABLE_MPI)
   endif()
 
   if(Kokkos_ENABLE_HIP)
-    find_package(hip REQUIRED)
-    kc_add_unit_test(smoke.mpi.hip-p2p MPI NUM_PES 2 FILES mpi/test_mpi_hip_sendrecv.cpp OPTIONS -xhip LIBRARIES hip::host)
+    find_package(hip CONFIG REQUIRED)
+    kc_add_unit_test(
+      smoke.mpi.hip-p2p
+      MPI
+      NUM_PES 2
+      FILES mpi/test_mpi_hip_sendrecv.cpp
+      OPTIONS -xhip
+      LIBRARIES hip::host
+    )
   endif()
 
   # Make sure GTest is working

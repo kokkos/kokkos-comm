@@ -29,10 +29,10 @@ message(STATUS "Kokkos Comm version: ${CMAKE_PROJECT_VERSION}")
 set(KOKKOSCOMM_ENABLED_BACKENDS "")
 
 # --- DEPENDENCIES --- #
-find_package(Kokkos 4.7.0 REQUIRED)
+find_package(Kokkos 4.7 CONFIG REQUIRED)
 
 if(KokkosComm_ENABLE_MPI)
-  find_package(MPI 3.0.0 REQUIRED)
+  find_package(MPI 3 REQUIRED COMPONENTS CXX)
   include(mpi-vendor)
   kokkoscomm_set_mpi_vendor_variables()
   list(APPEND KOKKOSCOMM_ENABLED_BACKENDS "MPI")
@@ -42,7 +42,7 @@ if(KokkosComm_ENABLE_NCCL)
   if(NOT Kokkos_ENABLE_CUDA)
     message(FATAL_ERROR "KokkosComm_ENABLE_NCCL requires Kokkos_ENABLE_CUDA")
   endif()
-  find_package(NCCL 2.20.0 REQUIRED)
+  find_package(NCCL 2.20 REQUIRED)
   # Kokkos Comm uses CUDA runtime headers directly
   find_package(CUDAToolkit REQUIRED)
   list(APPEND KOKKOSCOMM_ENABLED_BACKENDS "NCCL")
